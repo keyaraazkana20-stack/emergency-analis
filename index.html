@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emergency Analysis V4 Final</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial}
+body{margin:0;background:#eef2f7;max-width:520px;margin:auto}
+.header{background:#0a92c2;color:#fff;text-align:center;padding:14px;font-size:22px;font-weight:bold}
+.panel{padding:10px}
+.summary{display:flex;gap:6px;margin-bottom:10px}
+.box{flex:1;background:#fff;padding:10px;border-radius:10px;text-align:center;font-weight:bold}
+.groupSelector{display:flex;gap:5px;margin-bottom:10px}
+.groupBtn{flex:1;padding:12px;border:none;border-radius:10px;background:#ddd;font-weight:bold}
+.groupBtn.active{background:#0a92c2;color:#fff}
+.card{background:#fff;padding:10px;border-radius:10px;margin-bottom:10px}
+input,button{width:100%;padding:12px;margin-top:6px}
+button{border:none;border-radius:8px}
+.add{background:#28a745;color:#fff}
+.share{background:#007bff;color:#fff}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:11px}
+th,td{border:1px solid #ccc;padding:5px;text-align:center}
+th{background:#0056b3;color:#fff}
+.ng{background:red!important;color:white;font-weight:bold}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);overflow:auto}
+.modal-content{background:#fff;width:95%;margin:20px auto;padding:15px;border-radius:10px}
+</style>
+</head>
+<body>
+
+<div class="header">Emergency Analysis V4</div>
+
+<div class="panel">
+
+<div class="summary">
+<div class="box">TOTAL<br><span id="totalCount">0</span></div>
+<div class="box">OK<br><span id="okCount">0</span></div>
+<div class="box">NG<br><span id="ngCount">0</span></div>
+</div>
+
+<div class="card">
+
+<div class="groupSelector">
+<button class="groupBtn active" onclick="selectGroup('FT',this)">FT</button>
+<button class="groupBtn" onclick="selectGroup('CAMS M',this)">CAMS M</button>
+<button class="groupBtn" onclick="selectGroup('CRANK M',this)">CRANK M</button>
+</div>
+
+<input
+id="sample"
+placeholder="Contoh : 2-1">
+
+
+<button class="add" onclick="addRow()">ADD ROW</button>
+<button class="share" onclick="shareJPG()">SHARE JPG</button>
+
+</div>
+
+<div id="captureArea">
+<table id="tbl">
+<thead><tr id="head"></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+</div>
+
+<div id="inputModal" class="modal">
+<div class="modal-content">
+<h3>Input Chemical</h3>
+<div id="elementForm"></div>
+<button class="add" onclick="saveChemical()">SAVE</button>
+<button onclick="closeModal()">CANCEL</button>
+</div>
+</div>
+
+<script>
+let currentGroup="FT";
+
+const std={
+"FT":{C:[3.48,3.58],Si:[1.85,1.95],Mn:[0.65,0.75],P:["<",0.03],S:["<",0.05],Cr:["<",0.05],Mg:["<",0.004],Sb:["<",0.035],Zn:["<",0.07],Ce:["<",0.005],Ti:["<",0.015]},
+"CAMS M":{C:[3.60,3.80],Si:[1.90,2.00],Mn:[0.65,0.75],P:["<",0.10],S:["<",0.044],Cr:["<",0.05],Sb:["<",0.02],Zn:["<",0.07],Mo:["<",0.10],Ni:["<",0.10],Sn:[0.025,0.035],Cu:[0.30,0.60],Ti:["<",0.02]},
+"CRANK M":{C:[3.70,3.80],Si:[1.80,1.90],Mn:[0.40,0.60],P:["<",0.10],S:["<",0.044],Cr:["<",0.05],Sb:["<",0.02],Zn:["<",0.07],Mo:["<",0.10],Ni:["<",0.10],Sn:[0.020,0.040],Cu:[0.30,0.60],Ti:["<",0.02]}
+};
+
+function selectGroup(g,b){
+currentGroup=g;
+document.querySelectorAll('.groupBtn').forEach(x=>x.classList.remove('active'));
+b.classList.add('active');
+buildHeader();
+}
+
+function buildHeader(){
+let h='<th>TIME</th><th>SAMPLE</th>';
+Object.keys(std[currentGroup]).forEach(e=>h+='<th>'+e+'</th>');
+h+='<th>ACTION</th>';
+head.innerHTML=h;
+}
+buildHeader();
+
+function addRow(){
+if(!sample.value.trim()){alert('Input Sample Name');return;}
+let form='';
+for(let el in std[currentGroup]){
+
+let ph=el;
+
+if(el==="C"){
+    ph="350 = 3.50";
+}
+else if(el==="Si"){
+    ph="190 = 1.90";
+}
+else if(el==="Mn"){
+    ph="72 = 0.72";
+}
+else if(
+["P","S","Cr","Mg","Sb","Zn","Ce","Ti"]
+.includes(el)
+){
+    ph="17 = 0.017";
+}
+
+form+=`
+<label>${el}</label>
+
+<input
+type="number"
+inputmode="numeric"
+step="1"
+id="el_${el}"
+placeholder="${ph}">
+`;
+
+}elementForm.innerHTML=form;
+inputModal.style.display='block';
+}
+
+function closeModal(){inputModal.style.display='none';}
+
+function convertValue(el,val){
+
+let num=parseFloat(val||0);
+
+if(el==="C"){
+return num/100;
+}
+
+if(el==="Si"){
+return num/100;
+}
+
+if(el==="Mn"){
+return num/100;
+}
+
+if(["P","S","Cr","Mg","Sb","Zn","Ce","Ti"].includes(el)){
+return num/1000;
+}
+
+return num;
+
+}
+
+function saveChemical(){
+let html=`<td>${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</td><td>${currentGroup} ${sample.value}</td>
+`;
+let hasNg=false;
+for(let el in std[currentGroup]){
+let num=convertValue(el,document.getElementById('el_'+el).value);
+let s=std[currentGroup][el];
+let ok=s[0]=="<" ? num<s[1] : num>=s[0] && num<=s[1];
+if(!ok) hasNg=true;
+let displayValue;
+
+if(["C","Si","Mn"].includes(el)){
+    displayValue = num.toFixed(2);
+}else{
+    displayValue = num.toFixed(3);
+}
+
+html+=`
+<td class="${ok?'':'ng'}">
+${displayValue}
+</td>
+`;
+}
+html+=`<td><button onclick="this.closest('tr').remove();updateSummary();saveLocal();">🗑️</button></td>`;
+let tr=document.createElement('tr');
+tr.innerHTML=html;
+document.querySelector('#tbl tbody').prepend(tr);
+closeModal();
+sample.value='';
+updateSummary();
+saveLocal();
+}
+
+function updateSummary(){
+let rows=document.querySelectorAll('#tbl tbody tr');
+let ng=0;
+rows.forEach(r=>{if(r.querySelector('.ng')) ng++;});
+totalCount.textContent=rows.length;
+ngCount.textContent=ng;
+okCount.textContent=rows.length-ng;
+}
+
+function saveLocal(){
+localStorage.setItem('analysisData',document.querySelector('#tbl tbody').innerHTML);
+}
+
+(function(){
+let d=localStorage.getItem('analysisData');
+if(d){document.querySelector('#tbl tbody').innerHTML=d;updateSummary();}
+})();
+
+async function shareJPG(){
+const canvas=await html2canvas(document.getElementById("captureArea"));
+const a=document.createElement("a");
+a.href=canvas.toDataURL("image/jpeg");
+a.download="Analysis.jpg";
+a.click();
+}
+</script>
+</body>
+</html>
